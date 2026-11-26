@@ -1,13 +1,25 @@
 {
-  "name": "twitch-eventsub",
-  "private": true,
+  "name": "@shevernitskiy/twitch-eventsub",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Zero-dependency, fully typed Twitch EventSub WebSocket client",
+  "license": "MIT",
+  "author": "shevernitskiy",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/shevernitskiy/twitch-eventsub"
+  },
   "type": "module",
-  "module": "index.ts",
+  "module": "./src/eventsub.ts",
   "scripts": {
-    "typecheck": "bun check"
+    "format": "bun fmt",
+    "typecheck": "bun check",
+    "test": "bun test",
+    "build:npm": "bun run scripts/build-npm.ts"
   },
   "devDependencies": {
-    "@types/bun": "latest"
+    "@types/bun": "latest",
+    "@types/node": "^26.6.6"
   },
   "peerDependencies": {
     "typescript": "^7"

@@ -6,6 +6,7 @@
       "name": "twitch-eventsub",
       "devDependencies": {
         "@types/bun": "latest",
+        "@types/node": "^26.6.6",
       },
       "peerDependencies": {
         "typescript": "^7",
