@@ -492,8 +492,8 @@ export type ChannelCheerEvent = {
  * Sends a notification when a viewer has redeemed a Custom Power-up on the specified channel (`channel.custom_power_up_redemption.add`, v1).
  *
  * Authorization:
- * 🤖: `bits:read`
- * 👤: `bits:read`
+ * 🤖: `bits:read` | `channel:manage:power_ups`
+ * 👤: `bits:read` | `channel:manage:power_ups`
  */
 export type ChannelCustomPowerUpRedemptionAddEvent = {
   /** The redemption identifier. */
@@ -663,6 +663,8 @@ export type ChannelSubscribeEvent = {
   tier: "1000" | "2000" | "3000";
   /** Whether the subscription is a gift. */
   is_gift: boolean;
+  /** Whether the subscription starts as a free trial. Is `true` if the user started a free trial. The notification is sent when the trial starts, before the user's first payment. */
+  is_free_trial: boolean;
 };
 
 /**
@@ -689,6 +691,8 @@ export type ChannelSubscriptionEndEvent = {
   tier: "1000" | "2000" | "3000";
   /** Whether the subscription was a gift. */
   is_gift: boolean;
+  /** Whether the subscription that ended was a free trial the user never paid for. Is `true` if the trial ended or was canceled before the first payment. Is `false` if the user paid at least once, including a trial that converted and was later refunded. */
+  is_free_trial: boolean;
 };
 
 /**
@@ -2393,6 +2397,8 @@ export type ChannelChatNotificationEvent = {
     is_prime: boolean;
     /** The number of months the subscription is for. */
     duration_months: number;
+    /** Whether the notice is for the start of a free trial. Is `true` if the user started a free trial. A trial start is usually a `sub` notice, but it's a `resub` notice if the user subscribed to the channel before through Prime or a gift. */
+    is_free_trial: boolean;
   } | null;
   /** Information about the `resub` event. `null` if `notice_type` is not `resub`. */
   resub: {
@@ -2416,6 +2422,8 @@ export type ChannelChatNotificationEvent = {
     gifter_user_name: string | null;
     /** The user login of the subscription gifter (`null` if `is_gift` is `false` or anonymous). */
     gifter_user_login: string | null;
+    /** Whether the notice is for the start of a free trial. Is `true` if the user started a free trial. A trial start is usually a `sub` notice, but it's a `resub` notice if the user subscribed to the channel before through Prime or a gift. */
+    is_free_trial: boolean;
   } | null;
   /** Information about the `sub_gift` event. `null` if `notice_type` is not `sub_gift`. */
   sub_gift: {
@@ -2563,6 +2571,8 @@ export type ChannelChatNotificationEvent = {
     is_prime: boolean;
     /** The number of months the subscription is for. */
     duration_months: number;
+    /** Whether the notice is for the start of a free trial. Is `true` if the user started a free trial. A trial start is usually a `sub` notice, but it's a `resub` notice if the user subscribed to the channel before through Prime or a gift. */
+    is_free_trial: boolean;
   } | null;
   /** Information about the `shared_chat_resub` event. `null` if `notice_type` is not `shared_chat_resub`. */
   shared_chat_resub: {
@@ -2586,6 +2596,8 @@ export type ChannelChatNotificationEvent = {
     gifter_user_name: string | null;
     /** The user login of the subscription gifter (`null` if `is_gift` is `false` or anonymous). */
     gifter_user_login: string | null;
+    /** Whether the notice is for the start of a free trial. Is `true` if the user started a free trial. A trial start is usually a `sub` notice, but it's a `resub` notice if the user subscribed to the channel before through Prime or a gift. */
+    is_free_trial: boolean;
   } | null;
   /** Information about the `shared_chat_sub_gift` event. `null` if `notice_type` is not `shared_chat_sub_gift`. */
   shared_chat_sub_gift: {
