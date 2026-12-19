@@ -9,19 +9,26 @@
     "type": "git",
     "url": "https://github.com/shevernitskiy/twitch-eventsub"
   },
+  "homepage": "https://github.com/shevernitskiy/twitch-eventsub#readme",
+  "bugs": {
+    "url": "https://github.com/shevernitskiy/twitch-eventsub/issues"
+  },
   "type": "module",
   "module": "./src/eventsub.ts",
+  "engines": {
+    "node": ">= 22"
+  },
+  "sideEffects": false,
+  "keywords": ["twitch", "eventsub", "websocket", "client", "library", "typescript"],
   "scripts": {
     "format": "bun fmt",
     "typecheck": "bun check",
     "test": "bun test",
+    "lint": "bun lint --fix",
     "build:npm": "bun run scripts/build-npm.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^26.6.6"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
   }
 }
