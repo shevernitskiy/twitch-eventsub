@@ -1,6 +1,6 @@
 {
   "name": "@shevernitskiy/twitch-eventsub",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "exports": "./src/eventsub.ts",
   "exclude": ["npm", "node_modules", "scripts", "tests", ".github", "tsconfig.json", "package.json"]
 }

@@ -1,6 +1,6 @@
 {
   "name": "@shevernitskiy/twitch-eventsub",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "private": false,
   "description": "Zero-dependency, fully typed Twitch EventSub WebSocket client",
   "license": "MIT",
@@ -19,7 +19,14 @@
     "node": ">= 22"
   },
   "sideEffects": false,
-  "keywords": ["twitch", "eventsub", "websocket", "client", "library", "typescript"],
+  "keywords": [
+    "twitch",
+    "eventsub",
+    "websocket",
+    "client",
+    "library",
+    "typescript"
+  ],
   "scripts": {
     "format": "bun fmt",
     "typecheck": "bun check",
