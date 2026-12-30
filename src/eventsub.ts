@@ -264,6 +264,11 @@ export class EventSubWebSocket {
     this.shutdown();
   }
 
+  reconnect(): void {
+    if (this.status === "idle" || this.status === "closed") return;
+    this.scheduleReconnect(false);
+  }
+
   // ───────── lifecycle & error listeners ─────────
 
   private addEventEntry(event: keyof EventSubEvents, fn: StoredEventFn, once: boolean): Unsubscribe {
@@ -346,35 +351,41 @@ export class EventSubWebSocket {
       this.scheduleReconnect();
     }, this.connectTimeoutMs);
 
-    ws.onmessage = (ev) => this.onData(ev.data);
-    ws.onerror = (ev) => this.fail(EventSubWebSocketError.fromEvent(ev));
+    ws.onmessage = (ev) => {
+      if (ws !== this.ws && ws !== this.oldWs) return;
+      this.onData(ev.data);
+    };
+    ws.onerror = (ev) => {
+      if (ws !== this.ws && ws !== this.oldWs) return;
+      this.fail(EventSubWebSocketError.fromEvent(ev));
+    };
     ws.onclose = (ev) => {
       if (ws === this.oldWs) {
-        // The server closed the previous socket on its own while the new one is coming up.
         this.oldWs = undefined;
         this.log("Old socket closed by server");
         return;
       }
+      if (ws !== this.ws) return;
       this.onClose(ev);
     };
   }
 
   private onClose(ev: CloseEvent): void {
-    // 4001: client sent inbound traffic; 4003: connection unused - reconnecting would not help.
-    const terminal = (ev.code === 4001 || ev.code === 4003) && this.status !== "soft-reconnect";
+    const terminal = ev.code === 4001 && this.status !== "soft-reconnect";
     if (terminal) {
-      this.log(
-        `Connection closed (${ev.code}): ${ev.code === 4001 ? "inbound traffic not allowed" : "connection unused"}. Not reconnecting.`,
-      );
+      this.log(`Connection closed (${ev.code}): inbound traffic not allowed. Not reconnecting.`);
       this.shutdown();
+      this.fail(new EventSubWebSocketError("Connection closed (4001): inbound traffic not allowed.", true));
     } else {
-      this.scheduleReconnect();
+      if (ev.code === 4003) {
+        this.log("Connection closed (4003): connection unused. Reconnecting.");
+      }
+      this.scheduleReconnect(ev.code !== 4003);
     }
     this.emitEvent("close", ev);
   }
 
-  /** Tear everything down and retry with backoff. Idempotent while waiting. */
-  private scheduleReconnect(): void {
+  private scheduleReconnect(immediate = true): void {
     if (this.status === "closed" || this.status === "backoff") return;
     this.teardown();
 
@@ -385,10 +396,11 @@ export class EventSubWebSocket {
     }
 
     const attempt = this.retries++;
-    let delay = 0; // first retry is immediate
-    if (attempt > 0) {
-      delay = Math.min(this.reconnectDelayMs * 2 ** (attempt - 1), this.maxReconnectDelayMs);
-      delay *= 0.8 + Math.random() * 0.4; // jitter ±20%
+    let delay = 0;
+    if (attempt > 0 || !immediate) {
+      const exponent = immediate ? attempt - 1 : attempt;
+      delay = Math.min(this.reconnectDelayMs * 2 ** exponent, this.maxReconnectDelayMs);
+      delay *= 0.8 + Math.random() * 0.4;
     }
 
     this.status = "backoff";
@@ -453,9 +465,11 @@ export class EventSubWebSocket {
         msg.metadata.message_type // hot types first
       ) {
         case "notification":
+          this.retries = 0;
           this.onNotification(msg as AnyNotificationMessage);
           break;
         case "session_keepalive":
+          this.retries = 0;
           this.emitEvent("keepalive", msg as KeepAliveMessage);
           break;
         case "session_welcome":
@@ -488,12 +502,12 @@ export class EventSubWebSocket {
     clearTimeout(this.connectTimer);
     this.connectTimer = undefined;
     if (soft) {
+      this.retries = 0;
       this.log("Soft reconnect successful. Closing old connection.");
       this.detach(this.oldWs);
       this.oldWs = undefined;
     }
 
-    this.retries = 0;
     this.status = "running";
     const session = msg.payload.session;
     this.armWatchdog(session.keepalive_timeout_seconds);

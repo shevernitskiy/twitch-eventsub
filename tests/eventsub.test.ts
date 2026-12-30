@@ -580,22 +580,66 @@ describe("EventSubWebSocket", () => {
     expect(h1.client.connected).toBe(false);
     expect(errs.at(-1)?.fatal).toBe(true);
 
-    // Terminal codes: 4003 (unused) and 4001 (inbound traffic) do not reconnect
-    for (const code of [4003, 4001]) {
-      const h2 = createHarness({ maxRetries: 3, reconnectDelayMs: 5 });
-      track(h2.client);
-      const closes: number[] = [];
-      h2.client.onEvent("close", (ev) => closes.push(ev.code));
+    // Terminal code: 4001 (inbound traffic) does not reconnect and reports fatal error
+    const h2 = createHarness({ maxRetries: 3, reconnectDelayMs: 5 });
+    track(h2.client);
+    const closes: number[] = [];
+    const h2Errs: EventSubWebSocketError[] = [];
+    h2.client.onEvent("close", (ev) => closes.push(ev.code));
+    h2.client.onError((e) => h2Errs.push(e));
 
-      h2.client.start();
-      h2.socketAt(0).serverWelcome("s-term");
-      h2.socketAt(0).serverClose(code);
+    h2.client.start();
+    h2.socketAt(0).serverWelcome("s-term");
+    h2.socketAt(0).serverClose(4001);
 
-      await sleep(30);
-      expect(h2.sockets).toHaveLength(1);
-      expect(h2.client.connected).toBe(false);
-      expect(closes).toEqual([code]);
-    }
+    await sleep(30);
+    expect(h2.sockets).toHaveLength(1);
+    expect(h2.client.connected).toBe(false);
+    expect(closes).toEqual([4001]);
+    expect(h2Errs.some((e) => e.fatal)).toBe(true);
+
+    // 4003 (connection unused) reconnects with backoff and does not reset retries until keepalive/notification
+    const h3 = createHarness({ maxRetries: 2, reconnectDelayMs: 15, maxReconnectDelayMs: 30 });
+    track(h3.client);
+    const h3Errs: EventSubWebSocketError[] = [];
+    h3.client.onError((e) => h3Errs.push(e));
+
+    h3.client.start();
+    h3.socketAt(0).serverWelcome("s-unused-1");
+    h3.socketAt(0).serverClose(4003); // retry 1 (delayed by backoff, not immediate)
+    expect(h3.sockets).toHaveLength(1);
+
+    await waitFor(() => h3.sockets.length === 2);
+    h3.socketAt(1).serverWelcome("s-unused-2");
+    h3.socketAt(1).serverClose(4003); // retry 2 (retries was not reset on welcome)
+
+    await waitFor(() => h3.sockets.length === 3);
+    h3.socketAt(2).serverWelcome("s-unused-3");
+    h3.socketAt(2).serverClose(4003); // retries exhausted -> fatal
+
+    await waitFor(() => h3Errs.some((e) => e.fatal));
+    expect(h3.client.connected).toBe(false);
+
+    // keepalive resets retries after a 4003 recovery; reconnect() forces a backoff reconnect
+    const h4 = createHarness({ maxRetries: 1, reconnectDelayMs: 15, maxReconnectDelayMs: 30 });
+    track(h4.client);
+    const h4Errs: EventSubWebSocketError[] = [];
+    h4.client.onError((e) => h4Errs.push(e));
+
+    h4.client.start();
+    h4.socketAt(0).serverWelcome("s-rec-1");
+    h4.socketAt(0).serverClose(4003); // uses the 1 allowed retry
+
+    await waitFor(() => h4.sockets.length === 2);
+    h4.socketAt(1).serverWelcome("s-rec-2");
+    h4.socketAt(1).serverKeepalive(); // resets retries back to 0
+
+    h4.client.reconnect();
+    expect(h4.client.connected).toBe(false);
+    await waitFor(() => h4.sockets.length === 3);
+    h4.socketAt(2).serverWelcome("s-rec-3");
+    expect(h4.client.connected).toBe(true);
+    expect(h4Errs).toHaveLength(0);
   });
 
   test("soft-reconnect keeps old socket until welcome, ignores early oldWs close, and always emits new-session", async () => {
